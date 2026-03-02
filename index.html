@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Clinic Calendar & Appointments</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .calendar-cell { border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
+        
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            opacity: 0.6;
+            transition: 0.2s;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator:hover,
+        input[type="time"]::-webkit-calendar-picker-indicator:hover {
+            opacity: 1;
+        }
+
+        .ph-stamp {
+            border: 3px solid #fca5a5;
+            color: #fca5a5;
+            transform: rotate(-15deg);
+            border-radius: 8px;
+            padding: 4px 8px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            opacity: 0.6;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-24">
+
+    <!-- Top Navigation Tabs -->
+    <div class="p-4 flex gap-3 max-w-2xl mx-auto">
+        <button id="tabCalendar" onclick="switchView('calendar')" class="flex-1 flex flex-col items-center justify-center py-3 rounded-xl bg-brand-600 text-white font-semibold shadow-md transition-all">
+            <i class="fa-regular fa-calendar mb-1 text-lg"></i>
+            <span class="text-sm">Calendar View</span>
+        </button>
+        <button id="tabAdd" onclick="switchView('add')" class="flex-1 flex flex-col items-center justify-center py-3 rounded-xl bg-white text-slate-500 font-semibold border border-slate-200 hover:bg-slate-50 transition-all">
+            <i class="fa-solid fa-plus mb-1 text-lg"></i>
+            <span class="text-sm" id="addTabText">Add Appointment</span>
+        </button>
+    </div>
+
+    <!-- MAIN CALENDAR VIEW -->
+    <div id="viewCalendar" class="max-w-5xl mx-auto animate-fade-in block">
+        
+        <!-- Purple Header Card -->
+        <div class="bg-brand-600 text-white rounded-2xl mx-4 p-6 shadow-lg relative overflow-hidden">
+            <div class="flex items-start justify-between relative z-10">
+                <div class="flex items-start gap-4">
+                    <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm border border-white/30 shadow-inner">
+                        <i class="fa-regular fa-calendar text-2xl"></i>
+                    </div>
+                    <div>
+                        <h1 id="headerMonth" class="text-3xl font-bold leading-tight">March</h1>
+                        <h2 id="headerYear" class="text-3xl font-bold leading-tight mb-2">2026</h2>
+                        <p class="text-brand-100 text-sm leading-snug">Weekday Schedule<br>& Appointments</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-4 mt-2">
+                    <button onclick="changeMonth(-1)" class="w-8 h-8 flex items-center justify-center hover:bg-white/20 rounded-full transition"><i class="fa-solid fa-chevron-left"></i></button>
+                    <button onclick="goToToday()" class="font-medium hover:text-brand-100 transition px-2 py-1 bg-white/10 rounded-lg">Today</button>
+                    <button onclick="changeMonth(1)" class="w-8 h-8 flex items-center justify-center hover:bg-white/20 rounded-full transition"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+            </div>
+            <div class="absolute -bottom-10 -right-10 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+        </div>
+
+        <!-- Scrollable Calendar Grid -->
+        <div class="mt-4 bg-white border-y border-slate-200 overflow-x-auto hide-scrollbar shadow-sm">
+            <div class="min-w-[800px]">
+                <!-- Days of week (5 columns) -->
+                <div class="grid grid-cols-5 border-b border-slate-200 bg-slate-50/50">
+                    <div class="py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Monday</div>
+                    <div class="py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Tuesday</div>
+                    <div class="py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Wednesday</div>
+                    <div class="py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Thursday</div>
+                    <div class="py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Friday</div>
+                </div>
+                
+                <!-- Calendar Cells -->
+                <div id="calendarGrid" class="grid grid-cols-5">
+                    <!-- Javascript will populate this -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADD / EDIT APPOINTMENT VIEW -->
+    <div id="viewAdd" class="max-w-2xl mx-auto hidden pb-10">
+        <div class="bg-white rounded-3xl mx-4 p-6 shadow-sm border border-slate-200">
+            <h2 id="formTitle" class="text-2xl font-bold text-center mb-2">Schedule New<br>Appointment</h2>
+            <p class="text-slate-500 text-center text-sm mb-8 px-4">Fill out the details below to add a case to the calendar.</p>
+
+            <form id="appointmentForm" onsubmit="handleSave(event)" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">Date</label>
+                    <input type="date" id="inputDate" required class="w-full bg-slate-100 border border-slate-200 text-slate-800 rounded-xl px-4 py-3.5 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">Time</label>
+                    <input type="time" id="inputTime" required class="w-full border border-slate-300 rounded-xl px-4 py-3.5 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">Patient Age / Name</label>
+                    <input type="text" id="inputPatient" required placeholder="e.g. 45yo F or John Doe" class="w-full border border-slate-300 rounded-xl px-4 py-3.5 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">PHYA Number</label>
+                    <input type="text" id="inputPhya" placeholder="e.g. PHYA-12345" class="w-full border border-slate-300 rounded-xl px-4 py-3.5 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">Appointment Category</label>
+                    <select id="inputCategory" class="w-full border border-slate-300 rounded-xl px-4 py-3.5 focus:ring-2 focus:ring-brand-500 focus:outline-none bg-white">
+                        <option value="P1">P1</option>
+                        <option value="P2">P2</option>
+                        <option value="R">R</option>
+                        <option value="Hydrotherapy">Hydrotherapy</option>
+                        <option value="Post-Op Rehab">Post-Op Rehab</option>
+                        <option value="New Case">New Case</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">Condition & Request Details</label>
+                    <textarea id="inputCondition" rows="3" placeholder="e.g. Achilles tendon rupture, needs mobility exercises..." class="w-full border border-slate-300 rounded-xl px-4 py-3.5 focus:ring-2 focus:ring-brand-500 focus:outline-none resize-none"></textarea>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
+                    <button type="button" onclick="switchView('calendar')" class="px-6 py-4 font-semibold text-slate-600 hover:text-slate-800 transition flex-1 text-center bg-slate-100 hover:bg-slate-200 rounded-xl">Cancel</button>
+                    
+                    <button type="button" id="btnDelete" onclick="deleteAppointment()" class="hidden px-6 py-4 bg-rose-100 text-rose-600 font-semibold rounded-xl hover:bg-rose-200 transition">
+                        <i class="fa-regular fa-trash-can"></i>
+                    </button>
+
+                    <button type="submit" class="flex-[2] bg-brand-600 text-white font-semibold rounded-xl px-6 py-4 shadow-md hover:bg-brand-700 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus" id="saveIcon"></i> 
+                        <span id="saveText">Save Appointment</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Legend -->
+    <div id="legendBox" class="fixed bottom-4 left-4 right-4 max-w-2xl mx-auto bg-white rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.1)] border border-slate-100 p-4 z-40 transition-transform duration-300">
+        <div class="flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm font-medium text-slate-600">
+            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-yellow-400"></div>P1</div>
+            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-emerald-400"></div>P2</div>
+            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-blue-500"></div>R</div>
+            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-cyan-400"></div>Hydrotherapy</div>
+            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-purple-400"></div>Post-Op Rehab</div>
+            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-rose-400"></div>New Case</div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        window.switchView = switchView;
+        window.changeMonth = changeMonth;
+        window.goToToday = goToToday;
+        window.handleSave = handleSave;
+        window.editAppointment = editAppointment;
+        window.deleteAppointment = deleteAppointment;
+
+        const categoryStyles = {
+            'P1': { bg: 'bg-yellow-50', border: 'border-yellow-100', text: 'text-yellow-800' },
+            'P2': { bg: 'bg-emerald-50', border: 'border-emerald-100', text: 'text-emerald-800' },
+            'R': { bg: 'bg-blue-50', border: 'border-blue-100', text: 'text-blue-800' },
+            'Hydrotherapy': { bg: 'bg-cyan-50', border: 'border-cyan-100', text: 'text-cyan-800' },
+            'Post-Op Rehab': { bg: 'bg-purple-50', border: 'border-purple-100', text: 'text-purple-800' },
+            'New Case': { bg: 'bg-rose-50', border: 'border-rose-100', text: 'text-rose-800' }
+        };
+
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const PUBLIC_HOLIDAYS = ['2026-04-03', '2026-04-06', '2026-04-07'];
+        const PLACEMENT_END_DATE = '2026-04-10';
+
+        let appointments = []; 
+        let currentMonth = 2; 
+        let currentYear = 2026;
+        let editingId = null;
+
+        // --- FIREBASE CLOUD STORAGE SETUP ---
+        let db, auth, currentUser;
+        
+        // Dynamically choose between environment preview keys or GitHub keys
+        let firebaseConfig;
+        if (typeof __firebase_config !== 'undefined') {
+            firebaseConfig = JSON.parse(__firebase_config);
+        } else {
+            firebaseConfig = {
+                // =====================================================================
+                // ⚠️ IMPORTANT: YOU MUST CHANGE THE LINE BELOW BEFORE UPLOADING! ⚠️
+                // =====================================================================
+                apiKey: "AIzaSyDiwUHt94oYwXJE8f8aVrt-2hfjmLX7phU",
+                
+                authDomain: "tsk-calendar-59c8a.firebaseapp.com",
+                projectId: "tsk-calendar-59c8a",
+                storageBucket: "tsk-calendar-59c8a.firebasestorage.app",
+                messagingSenderId: "162647888781",
+                appId: "1:162647888781:web:e1564605ecc9feca31a3c4"
+            };
+        }
+        
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'clinic-calendar';
+
+        function initFirebase() {
+            const app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+
+            const initAuth = async () => {
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (error) {
+                    console.error("Auth failed. Check API key:", error);
+                    // Provide a user-friendly modal/alert, and fallback gracefully so the calendar still loads
+                    alert("Unable to connect to database (Invalid API Key). Running offline temporarily.");
+                    renderCalendar(); 
+                }
+            };
+            
+            initAuth();
+
+            onAuthStateChanged(auth, (user) => {
+                currentUser = user;
+                if (user) {
+                    setupDatabaseListener();
+                }
+            });
+        }
+
+        function setupDatabaseListener() {
+            // Updated to ensure strict compliant paths for the environment and universal sync
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'clinic_appointments');
+            
+            onSnapshot(colRef, (snapshot) => {
+                appointments = [];
+                snapshot.forEach(doc => {
+                    appointments.push({ id: doc.id, ...doc.data() });
+                });
+                renderCalendar();
+            }, (error) => {
+                console.error("Database Listener Error:", error);
+            });
+        }
+
+        function getWorkingDaysLeft(dateStr) {
+            if (dateStr > PLACEMENT_END_DATE) return null;
+            if (PUBLIC_HOLIDAYS.includes(dateStr)) return null;
+
+            let count = 0;
+            let [y, m, d] = dateStr.split('-').map(Number);
+            let current = new Date(y, m - 1, d);
+            
+            let [ty, tm, td] = PLACEMENT_END_DATE.split('-').map(Number);
+            let target = new Date(ty, tm - 1, td);
+
+            while(current <= target) {
+                let dayOfWeek = current.getDay();
+                let currentStr = `${current.getFullYear()}-${String(current.getMonth()+1).padStart(2,'0')}-${String(current.getDate()).padStart(2,'0')}`;
+                
+                if (dayOfWeek !== 0 && dayOfWeek !== 6 && !PUBLIC_HOLIDAYS.includes(currentStr)) {
+                    count++;
+                }
+                current.setDate(current.getDate() + 1);
+            }
+            return count;
+        }
+
+        function changeMonth(direction) {
+            currentMonth += direction;
+            if (currentMonth < 0) {
+                currentMonth = 11;
+                currentYear--;
+            } else if (currentMonth > 11) {
+                currentMonth = 0;
+                currentYear++;
+            }
+            renderCalendar();
+        }
+
+        function goToToday() {
+            const today = new Date();
+            currentMonth = today.getMonth();
+            currentYear = today.getFullYear();
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            document.getElementById('headerMonth').textContent = monthNames[currentMonth];
+            document.getElementById('headerYear').textContent = currentYear;
+
+            const grid = document.getElementById('calendarGrid');
+            grid.innerHTML = '';
+
+            const firstDay = new Date(currentYear, currentMonth, 1).getDay(); 
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+            const today = new Date();
+            const isCurrentMonth = today.getMonth() === currentMonth && today.getFullYear() === currentYear;
+
+            let padding = 0;
+            if (firstDay >= 1 && firstDay <= 5) padding = firstDay - 1; 
+
+            for (let i = 0; i < padding; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'calendar-cell min-h-[160px] bg-slate-50/50';
+                grid.appendChild(emptyCell);
+            }
+
+            for (let i = 1; i <= daysInMonth; i++) {
+                const currentDate = new Date(currentYear, currentMonth, i);
+                const dayOfWeek = currentDate.getDay();
+                
+                if (dayOfWeek === 0 || dayOfWeek === 6) continue;
+
+                const dateString = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                const isHoliday = PUBLIC_HOLIDAYS.includes(dateString);
+                
+                const cell = document.createElement('div');
+                cell.className = `calendar-cell min-h-[180px] p-2 flex flex-col gap-2 relative ${isHoliday ? 'bg-slate-50/80' : ''}`;
+                
+                const isToday = isCurrentMonth && today.getDate() === i;
+                let html = `<div class="flex items-center justify-between mb-1">`;
+                
+                let numberClass = "text-slate-600 font-medium ml-1 w-8 h-8 flex items-center justify-center rounded-full";
+                const dayAppointments = appointments.filter(a => a.date === dateString).sort((a, b) => a.time.localeCompare(b.time));
+                if (dayAppointments.length > 0 || isToday) {
+                    numberClass = "bg-brand-600 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shadow-sm ml-0";
+                }
+                html += `<div class="${numberClass}">${i}</div>`;
+
+                if (!isHoliday) {
+                    const workingDaysLeft = getWorkingDaysLeft(dateString);
+                    if (workingDaysLeft !== null) {
+                        if (workingDaysLeft === 1) {
+                            html += `<div class="text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">Last Day!</div>`;
+                        } else {
+                            html += `<div class="text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200 px-2 py-0.5 rounded-full">${workingDaysLeft} days left</div>`;
+                        }
+                    }
+                }
+                
+                html += `</div>`; 
+
+                if (isHoliday) {
+                    html += `<div class="flex-1 flex items-center justify-center pt-4"><div class="ph-stamp text-[10px] sm:text-sm">PH</div></div>`;
+                } else {
+                    dayAppointments.forEach(appt => {
+                        const style = categoryStyles[appt.category] || categoryStyles['P1'];
+                        const formattedTime = formatTime(appt.time);
+                        html += `
+                            <div onclick="editAppointment('${appt.id}')" class="cursor-pointer ${style.bg} ${style.border} border rounded-xl p-2.5 shadow-sm hover:shadow-md transition-shadow transform hover:-translate-y-0.5 group">
+                                <div class="font-bold text-xs ${style.text} flex items-center gap-1.5 mb-1.5">
+                                    <i class="fa-regular fa-clock opacity-70"></i> ${formattedTime}
+                                </div>
+                                <div class="text-xs ${style.text} font-medium flex items-center gap-1.5 mb-1">
+                                    <i class="fa-regular fa-user opacity-70"></i> <span class="truncate">${appt.patient}</span>
+                                </div>
+                                ${appt.phya ? `
+                                <div class="text-xs ${style.text} font-bold flex items-start gap-1.5 mb-1">
+                                    <i class="fa-solid fa-hashtag opacity-70 mt-0.5"></i> <span class="break-all">${appt.phya}</span>
+                                </div>` : ''}
+                                <div class="text-xs ${style.text} flex items-start gap-1.5 leading-snug">
+                                    <i class="fa-solid fa-heart-pulse opacity-70 mt-0.5"></i> <span class="line-clamp-2">${appt.condition}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+
+                cell.innerHTML = html;
+                grid.appendChild(cell);
+            }
+        }
+
+        function switchView(view) {
+            const vCal = document.getElementById('viewCalendar');
+            const vAdd = document.getElementById('viewAdd');
+            const tCal = document.getElementById('tabCalendar');
+            const tAdd = document.getElementById('tabAdd');
+            const legend = document.getElementById('legendBox');
+
+            if (view === 'calendar') {
+                vCal.classList.remove('hidden');
+                vAdd.classList.add('hidden');
+                legend.style.transform = "translateY(0)"; 
+                tCal.className = "flex-1 flex flex-col items-center justify-center py-3 rounded-xl bg-brand-600 text-white font-semibold shadow-md transition-all";
+                tAdd.className = "flex-1 flex flex-col items-center justify-center py-3 rounded-xl bg-white text-slate-500 font-semibold border border-slate-200 hover:bg-slate-50 transition-all";
+                
+                document.getElementById('appointmentForm').reset();
+                editingId = null;
+                document.getElementById('addTabText').textContent = "Add Appointment";
+            } else {
+                vCal.classList.add('hidden');
+                vAdd.classList.remove('hidden');
+                legend.style.transform = "translateY(150%)";
+                tAdd.className = "flex-1 flex flex-col items-center justify-center py-3 rounded-xl bg-brand-600 text-white font-semibold shadow-md transition-all";
+                tCal.className = "flex-1 flex flex-col items-center justify-center py-3 rounded-xl bg-white text-slate-500 font-semibold border border-slate-200 hover:bg-slate-50 transition-all";
+                setupFormUI();
+            }
+        }
+
+        function getLocalDateString() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        }
+
+        function setupFormUI() {
+            const isEdit = editingId !== null;
+            document.getElementById('formTitle').innerHTML = isEdit ? "Edit<br>Appointment" : "Schedule New<br>Appointment";
+            document.getElementById('saveText').textContent = isEdit ? "Update Changes" : "Save Appointment";
+            document.getElementById('saveIcon').className = isEdit ? "fa-solid fa-check" : "fa-solid fa-plus";
+            document.getElementById('addTabText').textContent = isEdit ? "Edit Appointment" : "Add Appointment";
+            
+            const btnDelete = document.getElementById('btnDelete');
+            if (isEdit) {
+                btnDelete.classList.remove('hidden');
+            } else {
+                btnDelete.classList.add('hidden');
+                if(!document.getElementById('inputDate').value) {
+                    document.getElementById('inputDate').value = getLocalDateString();
+                }
+            }
+        }
+
+        async function handleSave(e) {
+            e.preventDefault();
+            
+            const apptData = {
+                date: document.getElementById('inputDate').value,
+                time: document.getElementById('inputTime').value,
+                patient: document.getElementById('inputPatient').value,
+                phya: document.getElementById('inputPhya').value,
+                category: document.getElementById('inputCategory').value,
+                condition: document.getElementById('inputCondition').value
+            };
+
+            const [y, m, d] = apptData.date.split('-');
+            const selectedDayOfWeek = new Date(y, m - 1, d).getDay();
+            if(selectedDayOfWeek === 0 || selectedDayOfWeek === 6) {
+                alert("You cannot schedule appointments on a weekend.");
+                return;
+            }
+
+            if(PUBLIC_HOLIDAYS.includes(apptData.date)) {
+                alert("This date is a designated Public Holiday. Appointments cannot be scheduled.");
+                return;
+            }
+
+            const docId = editingId ? editingId.toString() : Date.now().toString();
+
+            try {
+                if (db && currentUser) {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'clinic_appointments', docId);
+                    await setDoc(docRef, apptData);
+                } else {
+                    // Offline fallback handling
+                    if (editingId) {
+                        const index = appointments.findIndex(a => a.id === editingId);
+                        if(index > -1) appointments[index] = { ...appointments[index], ...apptData };
+                    } else {
+                        appointments.push({ id: docId, ...apptData });
+                    }
+                    renderCalendar();
+                }
+            } catch (error) {
+                console.error(error);
+                alert("Error saving: " + error.message);
+                return; 
+            }
+            
+            currentYear = parseInt(y);
+            currentMonth = parseInt(m) - 1;
+
+            switchView('calendar');
+        }
+
+        function editAppointment(id) {
+            const appt = appointments.find(a => a.id === id);
+            if(!appt) return;
+
+            editingId = id;
+            document.getElementById('inputDate').value = appt.date;
+            document.getElementById('inputTime').value = appt.time;
+            document.getElementById('inputPatient').value = appt.patient;
+            document.getElementById('inputPhya').value = appt.phya || '';
+            document.getElementById('inputCategory').value = appt.category;
+            document.getElementById('inputCondition').value = appt.condition;
+
+            switchView('add');
+        }
+
+        async function deleteAppointment() {
+            if(!editingId) return;
+            if(confirm("Are you sure you want to delete this appointment?")) {
+                try {
+                    if (db && currentUser) {
+                        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'clinic_appointments', editingId.toString());
+                        await deleteDoc(docRef);
+                    } else {
+                        // Offline delete fallback
+                        appointments = appointments.filter(a => a.id !== editingId);
+                        renderCalendar();
+                    }
+                    switchView('calendar');
+                } catch (error) {
+                    console.error(error);
+                    alert("Error deleting: " + error.message);
+                }
+            }
+        }
+
+        function formatTime(time24) {
+            if (!time24) return "";
+            const [hourStr, minStr] = time24.split(':');
+            let hour = parseInt(hourStr);
+            const ampm = hour >= 12 ? 'PM' : 'AM';
+            hour = hour % 12;
+            hour = hour ? hour : 12;
+            return `${hour}:${minStr} ${ampm}`;
+        }
+
+        document.getElementById('inputDate').value = getLocalDateString();
+        initFirebase();
+    </script>
+</body>
+</html>
